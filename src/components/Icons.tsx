@@ -13,8 +13,38 @@ export function PlayIcon(props: IconProps) {
 export function PauseIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" {...props}>
-      <rect x="4.5" y="3.75" width="4" height="12.5" rx="0.75" />
-      <rect x="11.5" y="3.75" width="4" height="12.5" rx="0.75" />
+      <rect x="4.5" y="3.75" width="3.75" height="12.5" rx="0.75" />
+      <rect x="11.75" y="3.75" width="3.75" height="12.5" rx="0.75" />
+    </svg>
+  )
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M10 4v12M4 10h12" />
+    </svg>
+  )
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
     </svg>
   )
 }
@@ -25,7 +55,7 @@ export function UploadIcon(props: IconProps) {
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.65"
       strokeLinecap="square"
       aria-hidden="true"
       {...props}
@@ -42,7 +72,7 @@ export function DownloadIcon(props: IconProps) {
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.65"
       strokeLinecap="square"
       aria-hidden="true"
       {...props}
@@ -59,7 +89,7 @@ export function RotateIcon(props: IconProps) {
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.65"
+      strokeWidth="1.6"
       aria-hidden="true"
       {...props}
     >
@@ -69,47 +99,109 @@ export function RotateIcon(props: IconProps) {
   )
 }
 
-export function TrashIcon(props: IconProps) {
+export function ShuffleIcon(props: IconProps) {
   return (
     <svg
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.65"
+      strokeWidth="1.6"
       aria-hidden="true"
       {...props}
     >
-      <path d="M4 5.5h12M8 5.5V4h4v1.5M5.5 5.5l.7 10.5h7.6l.7-10.5" />
+      <path d="M3.5 6h3.2l6.6 8h3.2M14.5 12l2 2-2 2" />
+      <path d="M3.5 14h3.2l2.1-2.5M11.2 8.5 13.3 6h3.2M14.5 4l2 2-2 2" />
     </svg>
   )
 }
 
-export function ArrowUpIcon(props: IconProps) {
+export function FrameNaturalIcon(props: IconProps) {
   return (
     <svg
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
       aria-hidden="true"
       {...props}
     >
-      <path d="M10 15V5M6 9l4-4 4 4" />
+      <rect x="3" y="5" width="14" height="10" rx="1.5" />
     </svg>
   )
 }
 
-export function ArrowDownIcon(props: IconProps) {
+export function FrameBlurIcon(props: IconProps) {
   return (
     <svg
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
       aria-hidden="true"
       {...props}
     >
-      <path d="M10 5v10M6 11l4 4 4-4" />
+      <rect x="2.5" y="3.5" width="15" height="13" rx="1.5" strokeDasharray="2 2" />
+      <rect x="5.5" y="6" width="9" height="8" rx="1" />
+    </svg>
+  )
+}
+
+export function FrameMatIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+      {...props}
+    >
+      <rect x="2.5" y="3.5" width="15" height="13" rx="1.5" />
+      <rect x="6" y="6.5" width="8" height="7" rx="0.75" fill="currentColor" fillOpacity="0.2" />
+    </svg>
+  )
+}
+
+export function FrameCropIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M6 3v11h11M3 6h11v11" />
+    </svg>
+  )
+}
+
+export function RatioBoxIcon({
+  w,
+  h,
+  className,
+}: {
+  w: number
+  h: number
+  className?: string
+}) {
+  const max = 14
+  const ratio = w / h
+  const rw = ratio >= 1 ? max : Math.max(5, Math.round(max * ratio))
+  const rh = ratio >= 1 ? Math.max(5, Math.round(max / ratio)) : max
+  const x = (20 - rw) / 2
+  const y = (20 - rh) / 2
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect x={x} y={y} width={rw} height={rh} rx="1.2" />
     </svg>
   )
 }
@@ -120,7 +212,7 @@ export function SunIcon(props: IconProps) {
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.65"
+      strokeWidth="1.6"
       aria-hidden="true"
       {...props}
     >
@@ -136,11 +228,30 @@ export function MoonIcon(props: IconProps) {
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.65"
+      strokeWidth="1.6"
       aria-hidden="true"
       {...props}
     >
       <path d="M15.5 12.2A6 6 0 0 1 7.8 4.5a6 6 0 1 0 7.7 7.7Z" />
+    </svg>
+  )
+}
+
+export function SmileIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <circle cx="10" cy="10" r="7.5" />
+      <circle cx="7.5" cy="8.5" r="0.85" fill="currentColor" stroke="none" />
+      <circle cx="12.5" cy="8.5" r="0.85" fill="currentColor" stroke="none" />
+      <path d="M7 12.2c.8 1.2 1.8 1.8 3 1.8s2.2-.6 3-1.8" />
     </svg>
   )
 }

@@ -1,46 +1,41 @@
+import { getPhotoAnchor } from '../lib/renderer'
 import type {
   MotionStyle,
+  PhotoItem,
   RecapSettings,
-  TextFont,
-  TextLayout,
   ZoomDirection,
   ZoomOrigin,
 } from '../types/recap'
+import { ShuffleIcon } from './Icons'
 
 interface MotionTextPanelProps {
+  photos: PhotoItem[]
   settings: RecapSettings
+  selectedPhotoIndex: number
+  onSelectPhotoIndex: (index: number) => void
   onChange: (patch: Partial<RecapSettings>) => void
+  onUpdatePhotoOrigin: (photoId: string, x: number, y: number) => void
+  onApplyOriginToAll: (x: number, y: number) => void
+  onClearAllCustomOrigins: () => void
 }
 
-const MOTION_STYLES: Array<{
-  id: MotionStyle
-  label: string
-  hint: string
-}> = [
-  { id: 'smooth', label: 'Smooth Zoom', hint: 'Continuous glide' },
-  { id: 'stop-motion', label: 'Stop-Motion', hint: 'Stepped analog snap' },
-  { id: 'slideshow', label: 'Slideshow', hint: 'Clean crossfade' },
+const MOTION_STYLES: Array<{ id: MotionStyle; label: string }> = [
+  { id: 'stop-motion', label: 'Stop-Motion' },
+  { id: 'smooth', label: 'Smooth' },
+  { id: 'slideshow', label: 'Slideshow' },
 ]
 
-const ZOOM_DIRECTIONS: Array<{
-  id: ZoomDirection
-  label: string
-  hint: string
-}> = [
-  { id: 'out', label: 'Zoom Out', hint: 'Shrinks into next' },
-  { id: 'in', label: 'Zoom In', hint: 'Expands from inside' },
-  { id: 'bounce', label: 'Out & In', hint: 'Reverses smoothly' },
+const ZOOM_DIRECTIONS: Array<{ id: ZoomDirection; label: string }> = [
+  { id: 'out', label: 'Zoom Out' },
+  { id: 'in', label: 'Zoom In' },
+  { id: 'bounce', label: 'Out & In' },
 ]
 
-const ZOOM_ORIGINS: Array<{
-  id: ZoomOrigin
-  label: string
-  hint: string
-}> = [
-  { id: 'center', label: 'Center', hint: 'Classic center' },
-  { id: 'random', label: 'Random', hint: 'Top-right, bottom-left...' },
-  { id: 'orbit', label: 'Corners', hint: 'Cycles 4 corners' },
-  { id: 'custom', label: 'Custom', hint: 'Pick exact point' },
+const ZOOM_ORIGINS: Array<{ id: ZoomOrigin; label: string }> = [
+  { id: 'random', label: 'Random' },
+  { id: 'custom', label: 'Per Photo' },
+  { id: 'orbit', label: 'Corners' },
+  { id: 'center', label: 'Center' },
 ]
 
 const CUSTOM_ANCHOR_GRID: Array<{ label: string; x: number; y: number }> = [
@@ -55,82 +50,85 @@ const CUSTOM_ANCHOR_GRID: Array<{ label: string; x: number; y: number }> = [
   { label: 'Bottom Right', x: 0.7, y: 0.7 },
 ]
 
-const TEXT_LAYOUTS: Array<{ id: TextLayout; label: string }> = [
-  { id: 'flanked', label: 'Flanked Sides' },
-  { id: 'top-bottom', label: 'Top & Bottom' },
-  { id: 'bottom-caption', label: 'Bottom Line' },
-  { id: 'none', label: 'No Title' },
-]
-
-const TEXT_FONTS: Array<{ id: TextFont; label: string }> = [
-  { id: 'serif', label: 'Editorial Serif' },
-  { id: 'sans', label: 'Clean Sans' },
-  { id: 'mono', label: 'Typewriter Mono' },
-]
-
-export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
+export function MotionTextPanel({
+  photos,
+  settings,
+  selectedPhotoIndex,
+  onSelectPhotoIndex,
+  onChange,
+  onUpdatePhotoOrigin,
+  onApplyOriginToAll,
+  onClearAllCustomOrigins,
+}: MotionTextPanelProps) {
   const isZoom = settings.motionStyle !== 'slideshow'
+  const safeIdx =
+    photos.length > 0
+      ? Math.max(0, Math.min(selectedPhotoIndex, photos.length - 1))
+      : 0
+  const selectedPhoto = photos[safeIdx]
+  const [curX, curY] = selectedPhoto
+    ? getPhotoAnchor(safeIdx, settings, selectedPhoto)
+    : [settings.customOriginX, settings.customOriginY]
+
+  const setActivePoint = (x: number, y: number) => {
+    if (selectedPhoto) {
+      onUpdatePhotoOrigin(selectedPhoto.id, x, y)
+    } else {
+      onChange({ customOriginX: x, customOriginY: y })
+    }
+  }
 
   return (
     <div className="flex flex-col gap-5">
       {/* Motion Style */}
       <div>
-        <h3 className="text-xs font-semibold text-[var(--ink-primary)] mb-2">
-          Motion Style
-        </h3>
-        <div className="grid grid-cols-3 gap-1.5">
+        <span className="block text-xs font-semibold text-[var(--ink-primary)] mb-2">
+          Style
+        </span>
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-subtle)]">
           {MOTION_STYLES.map((mode) => {
             const active = settings.motionStyle === mode.id
             return (
               <button
                 key={mode.id}
                 type="button"
-                onClick={() =>
-                  onChange(
-                    mode.id === 'stop-motion'
-                      ? { motionStyle: mode.id, zoomOrigin: 'random' }
-                      : { motionStyle: mode.id },
-                  )
-                }
+                onClick={() => onChange({ motionStyle: mode.id })}
                 aria-pressed={active}
-                className={`p-2 rounded-lg border text-left transition-colors ${
+                className={`px-2 min-h-[34px] rounded-md text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-[var(--accent)] bg-[var(--bg-elevated)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                <div className="text-xs font-semibold text-[var(--ink-primary)]">
-                  {mode.label}
-                </div>
-                <div className="text-[11px] text-[var(--ink-muted)] leading-tight mt-0.5">
-                  {mode.hint}
-                </div>
+                {mode.label}
               </button>
             )
           })}
         </div>
       </div>
 
-      {/* Zoom Source / Origin (Center, Random Corners, Orbit) */}
+      {/* Source Point */}
       {isZoom && (
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-              Zoom Source Point
-            </h3>
+            <span className="text-xs font-semibold text-[var(--ink-primary)]">
+              Source Point
+            </span>
             {settings.zoomOrigin === 'random' && (
               <button
                 type="button"
                 onClick={() =>
                   onChange({ randomSeed: settings.randomSeed + 1 })
                 }
-                className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline underline-offset-2"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               >
-                Shuffle source
+                <ShuffleIcon className="w-3.5 h-3.5" />
+                Shuffle
               </button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-1.5">
+
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[var(--bg-subtle)]">
             {ZOOM_ORIGINS.map((origin) => {
               const active = settings.zoomOrigin === origin.id
               return (
@@ -139,25 +137,119 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                   type="button"
                   onClick={() => onChange({ zoomOrigin: origin.id })}
                   aria-pressed={active}
-                  className={`p-2 rounded-lg border text-left transition-colors ${
+                  className={`px-1.5 min-h-[34px] rounded-md text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--bg-elevated)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">
-                    {origin.label}
-                  </div>
-                  <div className="text-[11px] text-[var(--ink-muted)] leading-tight mt-0.5">
-                    {origin.hint}
-                  </div>
+                  {origin.label}
                 </button>
               )
             })}
           </div>
 
           {settings.zoomOrigin === 'custom' && (
-            <div className="mt-2.5 p-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] flex flex-col gap-3">
+            <div className="mt-3 p-3 rounded-lg bg-[var(--bg-subtle)] flex flex-col gap-3">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[var(--ink-primary)]">
+                  Editing Photo {safeIdx + 1} of {Math.max(1, photos.length)}
+                </span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onApplyOriginToAll(curX, curY)}
+                    className="font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline underline-offset-2"
+                  >
+                    Apply all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClearAllCustomOrigins}
+                    className="font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] underline underline-offset-2"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              {/* Per-image source list for every uploaded photo */}
+              {photos.length > 0 && (
+                <div className="flex flex-col gap-1 max-h-[144px] overflow-y-auto pr-0.5">
+                  {photos.map((photo, idx) => {
+                    const [px, py] = getPhotoAnchor(idx, settings, photo)
+                    const isSelected = idx === safeIdx
+                    const pctX = Math.round((px + 1) * 50)
+                    const pctY = Math.round((py + 1) * 50)
+                    return (
+                      <div
+                        key={photo.id}
+                        className={`flex items-center gap-2 p-1.5 rounded-md border transition-colors ${
+                          isSelected
+                            ? 'border-[var(--ink-primary)] bg-[var(--bg-surface)]'
+                            : 'border-transparent hover:bg-[var(--bg-surface)]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSelectPhotoIndex(idx)}
+                          className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                        >
+                          <img
+                            src={photo.url}
+                            alt=""
+                            width={28}
+                            height={28}
+                            className="w-7 h-7 rounded object-cover bg-[var(--stage-bg)] shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-semibold text-[var(--ink-primary)] truncate">
+                              #{idx + 1} {photo.name}
+                            </div>
+                            <div className="text-[10px] text-[var(--ink-muted)] tabular-nums">
+                              {pctX}% · {pctY}%
+                            </div>
+                          </div>
+                        </button>
+
+                        <label htmlFor={`origin-preset-${photo.id}`} className="sr-only">
+                          Source preset for photo {idx + 1}
+                        </label>
+                        <select
+                          id={`origin-preset-${photo.id}`}
+                          value={
+                            CUSTOM_ANCHOR_GRID.find(
+                              (g) =>
+                                Math.abs(g.x - px) < 0.08 &&
+                                Math.abs(g.y - py) < 0.08,
+                            )?.label ?? 'Custom'
+                          }
+                          onChange={(e) => {
+                            const found = CUSTOM_ANCHOR_GRID.find(
+                              (g) => g.label === e.target.value,
+                            )
+                            if (found) {
+                              onSelectPhotoIndex(idx)
+                              onUpdatePhotoOrigin(photo.id, found.x, found.y)
+                            }
+                          }}
+                          className="text-[11px] px-1.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-page)] text-[var(--ink-primary)] shrink-0"
+                        >
+                          {CUSTOM_ANCHOR_GRID.map((g) => (
+                            <option key={g.label} value={g.label}>
+                              {g.label}
+                            </option>
+                          ))}
+                          <option value="Custom" disabled>
+                            Custom
+                          </option>
+                        </select>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
               <div className="flex items-start gap-3">
                 <div
                   role="group"
@@ -166,25 +258,20 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                 >
                   {CUSTOM_ANCHOR_GRID.map((pt) => {
                     const isSelected =
-                      Math.abs(settings.customOriginX - pt.x) < 0.08 &&
-                      Math.abs(settings.customOriginY - pt.y) < 0.08
+                      Math.abs(curX - pt.x) < 0.08 &&
+                      Math.abs(curY - pt.y) < 0.08
                     return (
                       <button
                         key={pt.label}
                         type="button"
                         title={pt.label}
-                        aria-label={`Set source point to ${pt.label}`}
+                        aria-label={`Set Photo ${safeIdx + 1} to ${pt.label}`}
                         aria-pressed={isSelected}
-                        onClick={() =>
-                          onChange({
-                            customOriginX: pt.x,
-                            customOriginY: pt.y,
-                          })
-                        }
+                        onClick={() => setActivePoint(pt.x, pt.y)}
                         className={`w-7 h-7 rounded border flex items-center justify-center transition-colors ${
                           isSelected
-                            ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                            : 'border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
+                            ? 'border-[var(--accent)] bg-[var(--accent)]'
+                            : 'border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-page)]'
                         }`}
                       >
                         <span
@@ -206,10 +293,10 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                         htmlFor="origin-x-slider"
                         className="font-medium text-[var(--ink-secondary)]"
                       >
-                        Horizontal (X)
+                        X
                       </label>
                       <span className="tabular-nums text-[var(--ink-muted)]">
-                        {Math.round((settings.customOriginX + 1) * 50)}%
+                        {Math.round((curX + 1) * 50)}%
                       </span>
                     </div>
                     <input
@@ -218,24 +305,23 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                       min={-0.85}
                       max={0.85}
                       step={0.05}
-                      value={settings.customOriginX}
+                      value={curX}
                       onChange={(e) =>
-                        onChange({ customOriginX: Number(e.target.value) })
+                        setActivePoint(Number(e.target.value), curY)
                       }
                       className="studio-slider"
                     />
                   </div>
-
                   <div>
                     <div className="flex items-center justify-between text-[11px] mb-1">
                       <label
                         htmlFor="origin-y-slider"
                         className="font-medium text-[var(--ink-secondary)]"
                       >
-                        Vertical (Y)
+                        Y
                       </label>
                       <span className="tabular-nums text-[var(--ink-muted)]">
-                        {Math.round((settings.customOriginY + 1) * 50)}%
+                        {Math.round((curY + 1) * 50)}%
                       </span>
                     </div>
                     <input
@@ -244,27 +330,32 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                       min={-0.85}
                       max={0.85}
                       step={0.05}
-                      value={settings.customOriginY}
+                      value={curY}
                       onChange={(e) =>
-                        onChange({ customOriginY: Number(e.target.value) })
+                        setActivePoint(curX, Number(e.target.value))
                       }
                       className="studio-slider"
                     />
                   </div>
                 </div>
               </div>
+
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Select a photo in the bottom strip, then click the preview to
+                place it.
+              </p>
             </div>
           )}
         </div>
       )}
 
-      {/* Direction (works for both Smooth Zoom and Stop-Motion) */}
+      {/* Direction */}
       {isZoom && (
         <div>
-          <h3 className="text-xs font-semibold text-[var(--ink-primary)] mb-2">
-            Zoom Direction
-          </h3>
-          <div className="grid grid-cols-3 gap-1.5">
+          <span className="block text-xs font-semibold text-[var(--ink-primary)] mb-2">
+            Direction
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-subtle)]">
             {ZOOM_DIRECTIONS.map((dir) => {
               const active = settings.zoomDirection === dir.id
               return (
@@ -273,18 +364,13 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                   type="button"
                   onClick={() => onChange({ zoomDirection: dir.id })}
                   aria-pressed={active}
-                  className={`p-2 rounded-lg border text-left transition-colors ${
+                  className={`px-2 min-h-[34px] rounded-md text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--bg-elevated)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">
-                    {dir.label}
-                  </div>
-                  <div className="text-[11px] text-[var(--ink-muted)] leading-tight mt-0.5">
-                    {dir.hint}
-                  </div>
+                  {dir.label}
                 </button>
               )
             })}
@@ -292,7 +378,7 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
         </div>
       )}
 
-      {/* Pacing sliders */}
+      {/* Timing & Dynamics */}
       <div className="flex flex-col gap-3">
         <div>
           <div className="flex items-center justify-between text-xs mb-1.5">
@@ -328,7 +414,7 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                   htmlFor="nest-slider"
                   className="font-medium text-[var(--ink-secondary)]"
                 >
-                  Nested photo scale
+                  Nested scale
                 </label>
                 <span className="tabular-nums text-[var(--ink-muted)]">
                   {Math.round(settings.zoomNestRatio * 100)}%
@@ -357,7 +443,7 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                   Visible photos
                 </label>
                 <span className="tabular-nums text-[var(--ink-muted)]">
-                  {settings.nestDepth + 1} photos
+                  {settings.nestDepth + 1}
                 </span>
               </div>
               <input
@@ -380,7 +466,7 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                   htmlFor="shake-slider"
                   className="font-medium text-[var(--ink-secondary)]"
                 >
-                  Subtle shake &amp; micro-zoom
+                  Shake &amp; micro-zoom
                 </label>
                 <span className="tabular-nums text-[var(--ink-muted)]">
                   {settings.cameraMotion === 0
@@ -414,7 +500,7 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
                 Stop-motion steps
               </label>
               <span className="tabular-nums text-[var(--ink-muted)]">
-                {settings.stopMotionSteps} steps
+                {settings.stopMotionSteps}
               </span>
             </div>
             <input
@@ -433,170 +519,12 @@ export function MotionTextPanel({ settings, onChange }: MotionTextPanelProps) {
         )}
 
         <label className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ink-primary)] pt-1">
-          <span>Seamless infinite loop</span>
+          <span>Seamless loop</span>
           <input
             type="checkbox"
             checked={settings.seamlessLoop}
             onChange={(e) => onChange({ seamlessLoop: e.target.checked })}
-            className="w-4 h-4 accent-[var(--accent)]"
-          />
-        </label>
-      </div>
-
-      {/* Text Overlay */}
-      <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col gap-3">
-        <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-          Title & Captions
-        </h3>
-
-        <div className="grid grid-cols-2 gap-1.5">
-          {TEXT_LAYOUTS.map((layout) => {
-            const active = settings.textLayout === layout.id
-            return (
-              <button
-                key={layout.id}
-                type="button"
-                onClick={() => onChange({ textLayout: layout.id })}
-                aria-pressed={active}
-                className={`px-2.5 py-2 min-h-[40px] rounded-lg border text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-[var(--accent)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                }`}
-              >
-                {layout.label}
-              </button>
-            )
-          })}
-        </div>
-
-        {settings.textLayout !== 'none' && (
-          <>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label
-                  htmlFor="left-text-input"
-                  className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  Left / Prefix
-                </label>
-                <input
-                  id="left-text-input"
-                  type="text"
-                  value={settings.leftText}
-                  placeholder="my"
-                  onChange={(e) => onChange({ leftText: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="right-text-input"
-                  className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  Right / Year
-                </label>
-                <input
-                  id="right-text-input"
-                  type="text"
-                  value={settings.rightText}
-                  placeholder="2026"
-                  onChange={(e) => onChange({ rightText: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="subtitle-text-input"
-                className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
-              >
-                Subtitle
-              </label>
-              <input
-                id="subtitle-text-input"
-                type="text"
-                value={settings.subtitleText}
-                placeholder="in pictures"
-                onChange={(e) => onChange({ subtitleText: e.target.value })}
-                className="w-full px-2.5 py-1.5 text-sm rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              {TEXT_FONTS.map((f) => {
-                const active = settings.textFont === f.id
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => onChange({ textFont: f.id })}
-                    aria-pressed={active}
-                    className={`px-2 py-2 rounded-md border text-xs font-medium ${
-                      active
-                        ? 'border-[var(--accent)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="flex-1">
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <label
-                    htmlFor="text-size-slider"
-                    className="font-medium text-[var(--ink-secondary)]"
-                  >
-                    Text size
-                  </label>
-                  <span className="tabular-nums text-[var(--ink-muted)]">
-                    {Math.round(settings.textSize * 100)}%
-                  </span>
-                </div>
-                <input
-                  id="text-size-slider"
-                  type="range"
-                  min={0.6}
-                  max={1.5}
-                  step={0.05}
-                  value={settings.textSize}
-                  onChange={(e) =>
-                    onChange({ textSize: Number(e.target.value) })
-                  }
-                  className="studio-slider"
-                />
-              </div>
-              <div className="flex flex-col items-center">
-                <label
-                  htmlFor="text-color-picker"
-                  className="text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  Color
-                </label>
-                <input
-                  id="text-color-picker"
-                  type="color"
-                  value={settings.textColor}
-                  onChange={(e) => onChange({ textColor: e.target.value })}
-                  className="w-9 h-7 rounded border border-[var(--border-subtle)] bg-transparent"
-                />
-              </div>
-            </div>
-          </>
-        )}
-
-        <label className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ink-primary)] pt-1">
-          <span>Show per-photo label (Jan, Feb...)</span>
-          <input
-            type="checkbox"
-            checked={settings.showPhotoLabels}
-            onChange={(e) => onChange({ showPhotoLabels: e.target.checked })}
-            className="w-4 h-4 accent-[var(--accent)]"
+            className="w-4 h-4 accent-[var(--ink-primary)]"
           />
         </label>
       </div>

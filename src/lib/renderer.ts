@@ -447,15 +447,18 @@ const ANCHOR_POOL: Array<[number, number]> = [
   [0.64, 0.66], // bottom-right
 ]
 
-function getPhotoAnchor(
+export function getPhotoAnchor(
   photoIdx: number,
   settings: RecapSettings,
+  photo?: PhotoItem,
 ): [number, number] {
   if (settings.zoomOrigin === 'center') return [0, 0]
   if (settings.zoomOrigin === 'custom') {
+    const ox = photo?.origin ? photo.origin.x : settings.customOriginX
+    const oy = photo?.origin ? photo.origin.y : settings.customOriginY
     return [
-      Math.max(-0.9, Math.min(0.9, settings.customOriginX)),
-      Math.max(-0.9, Math.min(0.9, settings.customOriginY)),
+      Math.max(-0.9, Math.min(0.9, ox)),
+      Math.max(-0.9, Math.min(0.9, oy)),
     ]
   }
   if (settings.zoomOrigin === 'orbit') {
@@ -660,7 +663,7 @@ export function renderRecapFrame(
     }
 
     const idx = getWrappedIndex(rawIdx)
-    const [ax, ay] = getPhotoAnchor(idx, settings)
+    const [ax, ay] = getPhotoAnchor(idx, settings, photos[idx])
     // On the final beat when not looping, keep the last photo full-screen instead of shrinking into empty space
     const u = d === 0 ? (hasNextBg ? frac : 0) : 1
     const childSlot = computeNestedRect(parentBounds, u, r, ax, ay)

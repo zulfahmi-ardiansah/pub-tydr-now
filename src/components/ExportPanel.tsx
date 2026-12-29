@@ -18,9 +18,9 @@ interface ExportPanelProps {
 }
 
 const QUALITIES: Array<{ id: ExportQuality; label: string }> = [
-  { id: '720', label: '720p HD' },
-  { id: '1080', label: '1080p Full HD' },
-  { id: '1440', label: '1440p Crisp' },
+  { id: '720', label: '720p' },
+  { id: '1080', label: '1080p' },
+  { id: '1440', label: '1440p' },
 ]
 
 const FPS_OPTIONS: Array<24 | 30 | 60> = [24, 30, 60]
@@ -44,37 +44,32 @@ export function ExportPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Output summary */}
-      <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-        <div className="text-xs font-semibold text-[var(--ink-primary)] mb-2">
-          Export Specification
-        </div>
-        <dl className="grid grid-cols-2 gap-y-1.5 text-xs">
-          <dt className="text-[var(--ink-muted)]">Dimensions</dt>
-          <dd className="text-right font-medium text-[var(--ink-primary)] tabular-nums">
-            {dims.width} × {dims.height} px
-          </dd>
-          <dt className="text-[var(--ink-muted)]">Aspect Ratio</dt>
-          <dd className="text-right font-medium text-[var(--ink-primary)] tabular-nums">
-            {dims.ratioLabel}
-          </dd>
-          <dt className="text-[var(--ink-muted)]">Duration</dt>
-          <dd className="text-right font-medium text-[var(--ink-primary)] tabular-nums">
-            {duration.toFixed(1)}s ({loops} {loops === 1 ? 'loop' : 'loops'})
-          </dd>
-          <dt className="text-[var(--ink-muted)]">Video Container</dt>
-          <dd className="text-right font-medium text-[var(--ink-primary)] uppercase">
-            {detected ? detected.extension : 'Unsupported'}
-          </dd>
-        </dl>
-      </div>
+      {/* Compact spec summary */}
+      <dl className="grid grid-cols-2 gap-y-2 p-3 rounded-lg bg-[var(--bg-subtle)] text-xs">
+        <dt className="text-[var(--ink-muted)]">Dimensions</dt>
+        <dd className="text-right font-semibold text-[var(--ink-primary)] tabular-nums">
+          {dims.width} × {dims.height}
+        </dd>
+        <dt className="text-[var(--ink-muted)]">Ratio</dt>
+        <dd className="text-right font-semibold text-[var(--ink-primary)] tabular-nums">
+          {dims.ratioLabel}
+        </dd>
+        <dt className="text-[var(--ink-muted)]">Duration</dt>
+        <dd className="text-right font-semibold text-[var(--ink-primary)] tabular-nums">
+          {duration.toFixed(1)}s
+        </dd>
+        <dt className="text-[var(--ink-muted)]">Format</dt>
+        <dd className="text-right font-semibold text-[var(--ink-primary)] uppercase">
+          {detected ? detected.extension : 'Unsupported'}
+        </dd>
+      </dl>
 
       {/* Resolution */}
       <div>
-        <h3 className="text-xs font-semibold text-[var(--ink-primary)] mb-2">
+        <span className="block text-xs font-semibold text-[var(--ink-primary)] mb-2">
           Resolution
-        </h3>
-        <div className="grid grid-cols-3 gap-1.5">
+        </span>
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-subtle)]">
           {QUALITIES.map((q) => {
             const active = settings.exportQuality === q.id
             return (
@@ -83,10 +78,10 @@ export function ExportPanel({
                 type="button"
                 onClick={() => onChange({ exportQuality: q.id })}
                 aria-pressed={active}
-                className={`px-2 py-2 min-h-[42px] rounded-lg border text-xs font-medium ${
+                className={`min-h-[34px] rounded-md text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-[var(--accent)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {q.label}
@@ -99,10 +94,10 @@ export function ExportPanel({
       {/* FPS & Loops */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <h3 className="text-xs font-semibold text-[var(--ink-primary)] mb-2">
-            Frame Rate
-          </h3>
-          <div className="grid grid-cols-3 gap-1">
+          <span className="block text-xs font-semibold text-[var(--ink-primary)] mb-2">
+            FPS
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-subtle)]">
             {FPS_OPTIONS.map((fps) => {
               const active = settings.exportFps === fps
               return (
@@ -111,10 +106,10 @@ export function ExportPanel({
                   type="button"
                   onClick={() => onChange({ exportFps: fps })}
                   aria-pressed={active}
-                  className={`py-2 min-h-[40px] rounded-md border text-xs font-medium tabular-nums ${
+                  className={`min-h-[34px] rounded-md text-xs font-semibold tabular-nums transition-colors ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   {fps}
@@ -125,10 +120,10 @@ export function ExportPanel({
         </div>
 
         <div>
-          <h3 className="text-xs font-semibold text-[var(--ink-primary)] mb-2">
-            Loop Repeats
-          </h3>
-          <div className="grid grid-cols-3 gap-1">
+          <span className="block text-xs font-semibold text-[var(--ink-primary)] mb-2">
+            Loops
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-subtle)]">
             {[1, 2, 3].map((n) => {
               const active = loops === n
               return (
@@ -137,10 +132,10 @@ export function ExportPanel({
                   type="button"
                   onClick={() => setLoops(n)}
                   aria-pressed={active}
-                  className={`py-2 min-h-[40px] rounded-md border text-xs font-medium tabular-nums ${
+                  className={`min-h-[34px] rounded-md text-xs font-semibold tabular-nums transition-colors ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   {n}x
@@ -153,80 +148,64 @@ export function ExportPanel({
 
       {/* Progress / Errors */}
       {isExporting && (
-        <div
-          aria-live="polite"
-          className="p-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)]"
-        >
+        <div aria-live="polite" className="p-3 rounded-lg bg-[var(--bg-subtle)]">
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="font-medium text-[var(--ink-primary)]">
-              Recording video in browser...
+              Recording...
             </span>
-            <span className="tabular-nums font-semibold text-[var(--ink-primary)]">
-              {exportProgress}%
-            </span>
+            <span className="tabular-nums font-semibold">{exportProgress}%</span>
           </div>
-          <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden">
             <div
-              className="h-full bg-[var(--accent)] transition-all duration-150"
+              className="h-full bg-[var(--ink-primary)] transition-all duration-150"
               style={{ width: `${exportProgress}%` }}
             />
           </div>
           <button
             type="button"
             onClick={onCancelExport}
-            className="mt-2.5 text-xs font-medium text-[var(--danger)] underline underline-offset-2"
+            className="mt-2 text-xs font-medium text-[var(--danger)] underline underline-offset-2"
           >
-            Cancel export
+            Cancel
           </button>
         </div>
       )}
 
       {exportError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-[var(--danger)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--danger)]"
-        >
+        <p role="alert" className="text-xs text-[var(--danger)]">
           {exportError}
-        </div>
+        </p>
       )}
 
       {exportNotice && (
-        <div
-          role="status"
-          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--ink-primary)]"
-        >
+        <p role="status" className="text-xs text-[var(--ink-secondary)]">
           {exportNotice}
-        </div>
+        </p>
       )}
 
       {/* Actions */}
-      <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={photoCount === 0 || isExporting || !detected}
           onClick={() => onExportVideo(loops)}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[46px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold transition-colors disabled:opacity-45"
+          className="flex-1 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold transition-colors disabled:opacity-40"
         >
           <DownloadIcon className="w-4 h-4" />
           {isExporting
-            ? `Rendering (${exportProgress}%)`
-            : `Export Video (${detected ? detected.extension.toUpperCase() : 'Video'})`}
+            ? `${exportProgress}%`
+            : `Export ${detected ? detected.extension.toUpperCase() : 'Video'}`}
         </button>
 
         <button
           type="button"
           disabled={photoCount === 0 || isExporting}
           onClick={onExportStill}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] text-sm font-medium transition-colors disabled:opacity-45"
+          className="px-3.5 min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] text-xs font-semibold transition-colors disabled:opacity-40"
         >
-          Save Current Frame (PNG)
+          PNG
         </button>
       </div>
-
-      <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-        All rendering runs directly on your device using HTML5 Canvas. Your
-        photos never leave your browser.
-      </p>
     </div>
   )
 }

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ExportPanel } from './components/ExportPanel'
-import { FramingPanel } from './components/FramingPanel'
+import { AdvancedPanel } from './components/AdvancedPanel'
 import { DownloadIcon, MoonIcon, SunIcon } from './components/Icons'
-import { MotionTextPanel } from './components/MotionTextPanel'
-import { PhotosPanel } from './components/PhotosPanel'
+import { OnboardingWizard } from './components/OnboardingWizard'
+import { PhotoStrip } from './components/PhotoStrip'
 import { PreviewStage } from './components/PreviewStage'
+import { QuickPanel } from './components/QuickPanel'
 import {
   exportRecapVideo,
   exportStillFrame,
@@ -21,14 +21,7 @@ import {
   type RecapSettings,
 } from './types/recap'
 
-type InspectorTab = 'photos' | 'framing' | 'motion' | 'export'
-
-const TABS: Array<{ id: InspectorTab; label: string }> = [
-  { id: 'photos', label: 'Photos' },
-  { id: 'framing', label: 'Ratio & Crop' },
-  { id: 'motion', label: 'Motion & Text' },
-  { id: 'export', label: 'Export' },
-]
+type StudioMode = 'quick' | 'advanced'
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -40,17 +33,23 @@ export function App() {
       : 'light'
   })
 
+  const [mode, setMode] = useState<StudioMode>('quick')
+  const [showGuide, setShowGuide] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return window.localStorage.getItem('recap-studio-onboarded') !== '1'
+  })
   const [photos, setPhotos] = useState<PhotoItem[]>([])
+  const [clearedBackup, setClearedBackup] = useState<PhotoItem[] | null>(null)
   const [isUsingSamples, setIsUsingSamples] = useState(false)
   const [isLoadingSamples, setIsLoadingSamples] = useState(true)
   const [uploadError, setUploadError] = useState<string | null>(null)
 
   const [settings, setSettings] = useState<RecapSettings>(DEFAULT_SETTINGS)
-  const [activeTab, setActiveTab] = useState<InspectorTab>('framing')
 
   const [isPlaying, setIsPlaying] = useState(true)
   const [currentTime, setCurrentTime] = useState(0)
   const [activeIndex, setActiveIndex] = useState(0)
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
 
   const [isExporting, setIsExporting] = useState(false)
   const [exportProgress, setExportProgress] = useState(0)
@@ -65,7 +64,6 @@ export function App() {
     window.localStorage.setItem('recap-studio-theme', theme)
   }, [theme])
 
-  // Load 6 mixed-ratio sample photos on initial mount so the uncropped effect is immediately visible
   useEffect(() => {
     let cancelled = false
     createSamplePhotos()
@@ -86,7 +84,6 @@ export function App() {
     }
   }, [])
 
-  // Playback animation loop
   useEffect(() => {
     if (!isPlaying || photos.length === 0) return
 
@@ -128,9 +125,9 @@ export function App() {
     settings.zoomDirection,
   ])
 
-  // Spacebar toggles play/pause when not typing in a form field
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (showGuide) return
       if (e.code !== 'Space') return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (
@@ -148,7 +145,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [photos.length])
+  }, [photos.length, showGuide])
 
   const updateSettings = useCallback((patch: Partial<RecapSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }))
@@ -157,11 +154,12 @@ export function App() {
   const handleAddFiles = useCallback(
     async (fileList: FileList | File[]) => {
       setUploadError(null)
+      setClearedBackup(null)
       const files = Array.from(fileList).filter((f) =>
         f.type.startsWith('image/'),
       )
       if (files.length === 0) {
-        setUploadError('Please select image files (JPG, PNG, WebP, or AVIF).')
+        setUploadError('Select image files (JPG, PNG, WebP, or AVIF).')
         return
       }
 
@@ -191,19 +189,14 @@ export function App() {
 
       if (failedCount > 0) {
         setUploadError(
-          `Skipped ${failedCount} unsupported or unreadable image ${failedCount === 1 ? 'file' : 'files'}.`,
+          `Skipped ${failedCount} unreadable ${failedCount === 1 ? 'file' : 'files'}.`,
         )
       }
 
       if (loaded.length > 0) {
-        setPhotos((prev) => {
-          // Automatically replace sample placeholders when the user adds their own photos
-          if (isUsingSamples) {
-            return loaded
-          }
-          return [...prev, ...loaded]
-        })
+        setPhotos((prev) => (isUsingSamples ? loaded : [...prev, ...loaded]))
         setIsUsingSamples(false)
+        setSelectedPhotoIndex(0)
         setCurrentTime(0)
         setIsPlaying(true)
       }
@@ -213,11 +206,13 @@ export function App() {
 
   const handleLoadSamples = useCallback(async () => {
     setUploadError(null)
+    setClearedBackup(null)
     setIsLoadingSamples(true)
     try {
       const items = await createSamplePhotos()
       setPhotos(items)
       setIsUsingSamples(true)
+      setSelectedPhotoIndex(0)
       setCurrentTime(0)
       setIsPlaying(true)
     } catch {
@@ -238,6 +233,25 @@ export function App() {
     })
   }, [])
 
+  const handleReorderPhoto = useCallback((fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex) return
+    setPhotos((prev) => {
+      if (
+        fromIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex < 0 ||
+        toIndex >= prev.length
+      ) {
+        return prev
+      }
+      const copy = [...prev]
+      const [moved] = copy.splice(fromIndex, 1)
+      copy.splice(toIndex, 0, moved)
+      return copy
+    })
+    setSelectedPhotoIndex(toIndex)
+  }, [])
+
   const handleRotatePhoto = useCallback((id: string) => {
     setPhotos((prev) =>
       prev.map((p) =>
@@ -246,10 +260,6 @@ export function App() {
           : p,
       ),
     )
-  }, [])
-
-  const handleUpdateLabel = useCallback((id: string, label: string) => {
-    setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, label } : p)))
   }, [])
 
   const handleDeletePhoto = useCallback((id: string) => {
@@ -267,15 +277,11 @@ export function App() {
     })
   }, [])
 
-  const handleReverseOrder = useCallback(() => {
-    setPhotos((prev) => [...prev].reverse())
-  }, [])
-
   const handleClearAll = useCallback(() => {
     setPhotos((prev) => {
-      prev.forEach((p) => {
-        if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url)
-      })
+      if (prev.length > 0) {
+        setClearedBackup(prev)
+      }
       return []
     })
     setIsUsingSamples(false)
@@ -283,11 +289,61 @@ export function App() {
     setIsPlaying(false)
   }, [])
 
-  const handleJumpToPhoto = useCallback(
+  const handleUndoClear = useCallback(() => {
+    if (!clearedBackup) return
+    setPhotos(clearedBackup)
+    setClearedBackup(null)
+    setCurrentTime(0)
+    setIsPlaying(true)
+  }, [clearedBackup])
+
+  const handleSelectPhoto = useCallback(
     (index: number) => {
-      setCurrentTime(index * settings.secondsPerPhoto)
+      setSelectedPhotoIndex(index)
+      if (settings.zoomOrigin === 'custom') {
+        setIsPlaying(false)
+        setCurrentTime((index + 0.72) * settings.secondsPerPhoto)
+      } else {
+        setCurrentTime(index * settings.secondsPerPhoto)
+      }
     },
-    [settings.secondsPerPhoto],
+    [settings.secondsPerPhoto, settings.zoomOrigin],
+  )
+
+  const handleUpdatePhotoOrigin = useCallback(
+    (photoId: string, x: number, y: number) => {
+      setPhotos((prev) =>
+        prev.map((p) => (p.id === photoId ? { ...p, origin: { x, y } } : p)),
+      )
+    },
+    [],
+  )
+
+  const handleApplyOriginToAll = useCallback((x: number, y: number) => {
+    setPhotos((prev) => prev.map((p) => ({ ...p, origin: { x, y } })))
+    setSettings((prev) => ({ ...prev, customOriginX: x, customOriginY: y }))
+  }, [])
+
+  const handleClearAllCustomOrigins = useCallback(() => {
+    setPhotos((prev) => prev.map((p) => ({ ...p, origin: undefined })))
+  }, [])
+
+  const handleCanvasPlaceOrigin = useCallback(
+    (x: number, y: number) => {
+      if (photos.length === 0) return
+      const idx = Math.max(0, Math.min(selectedPhotoIndex, photos.length - 1))
+      const target = photos[idx]
+      if (!target) return
+      handleUpdatePhotoOrigin(target.id, x, y)
+      setIsPlaying(false)
+      setCurrentTime((idx + 0.72) * settings.secondsPerPhoto)
+    },
+    [
+      photos,
+      selectedPhotoIndex,
+      handleUpdatePhotoOrigin,
+      settings.secondsPerPhoto,
+    ],
   )
 
   const handleExportVideo = useCallback(
@@ -313,7 +369,7 @@ export function App() {
         const filename = `my-2026-in-pictures-${result.width}x${result.height}-${stamp}.${result.extension}`
         triggerBlobDownload(result.blob, filename)
         setExportNotice(
-          `Saved ${filename} (${result.width}×${result.height}, ${result.durationSeconds.toFixed(1)}s).`,
+          `Saved ${filename} (${result.width}×${result.height}).`,
         )
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Export failed.'
@@ -339,7 +395,7 @@ export function App() {
       const stamp = new Date().toISOString().slice(0, 10)
       const filename = `my-2026-frame-${stamp}.png`
       triggerBlobDownload(blob, filename)
-      setExportNotice(`Saved still frame as ${filename}.`)
+      setExportNotice(`Saved ${filename}.`)
     } catch (err) {
       setExportError(
         err instanceof Error ? err.message : 'Failed to export still frame.',
@@ -348,8 +404,7 @@ export function App() {
   }, [photos, settings, currentTime])
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--ink-primary)]">
-      {/* Hidden input for quick upload from empty stage */}
+    <div className="min-h-dvh lg:h-dvh lg:max-h-dvh w-full max-w-full lg:overflow-hidden flex flex-col bg-[var(--bg-page)] text-[var(--ink-primary)]">
       <input
         ref={quickFileInputRef}
         type="file"
@@ -365,177 +420,179 @@ export function App() {
         }}
       />
 
-      {/* Top Studio Header */}
-      <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-baseline gap-3 min-w-0">
-            <h1 className="font-display text-2xl sm:text-3xl leading-none tracking-tight text-[var(--ink-primary)] truncate">
-              My 2026 in Pictures
-            </h1>
-            <span className="hidden md:inline text-xs text-[var(--ink-muted)]">
-              Uncropped infinite-zoom recap studio · Local only
-            </span>
-          </div>
+      {/* Minimal Top Bar */}
+      <header className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+        <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--ink-primary)] truncate">
+          2026 in Pictures
+        </h1>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              aria-label={
-                theme === 'dark'
-                  ? 'Switch to light theme'
-                  : 'Switch to dark theme'
-              }
-              className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] transition-colors"
-            >
-              {theme === 'dark' ? (
-                <SunIcon className="w-4 h-4" />
-              ) : (
-                <MoonIcon className="w-4 h-4" />
-              )}
-            </button>
+        {/* Quick / Advanced Mode Switcher */}
+        <div
+          role="group"
+          aria-label="Studio mode"
+          className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-subtle)]"
+        >
+          <button
+            type="button"
+            onClick={() => setMode('quick')}
+            aria-pressed={mode === 'quick'}
+            className={`px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
+              mode === 'quick'
+                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            Quick
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('advanced')}
+            aria-pressed={mode === 'advanced'}
+            className={`px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
+              mode === 'advanced'
+                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            Advanced
+          </button>
+        </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('export')}
-              disabled={photos.length === 0}
-              className="inline-flex items-center gap-2 px-3.5 min-h-[44px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold transition-colors disabled:opacity-45"
-            >
-              <DownloadIcon className="w-4 h-4" />
-              <span>Export</span>
-            </button>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowGuide(true)}
+            aria-label="How to use"
+            title="How to use"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] text-xs font-bold transition-colors"
+          >
+            ?
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            aria-label={
+              theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+            }
+            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] transition-colors"
+          >
+            {theme === 'dark' ? (
+              <SunIcon className="w-4 h-4" />
+            ) : (
+              <MoonIcon className="w-4 h-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-tour="export"
+            disabled={photos.length === 0 || isExporting}
+            onClick={() => handleExportVideo(1)}
+            className="inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold transition-colors disabled:opacity-40"
+          >
+            <DownloadIcon className="w-3.5 h-3.5" />
+            <span>{isExporting ? `${exportProgress}%` : 'Export'}</span>
+          </button>
         </div>
       </header>
 
-      {/* Main Studio Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Live Canvas Stage */}
-          <div className="lg:col-span-7 xl:col-span-8">
-            <PreviewStage
+      {/* Main Split Workspace */}
+      <main className="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
+        {/* Left: Frameless Preview */}
+        <div
+          data-tour="stage"
+          className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--stage-bg)]"
+        >
+          <PreviewStage
+            photos={photos}
+            settings={settings}
+            isPlaying={isPlaying}
+            currentTime={currentTime}
+            isLoadingSamples={isLoadingSamples}
+            selectedPhotoIndex={selectedPhotoIndex}
+            onTogglePlay={() => setIsPlaying((p) => !p)}
+            onSeek={(time) => {
+              setIsPlaying(false)
+              setCurrentTime(time)
+            }}
+            onUploadClick={() => quickFileInputRef.current?.click()}
+            onLoadSamples={handleLoadSamples}
+            onActiveIndexChange={setActiveIndex}
+            onCanvasPlaceOrigin={handleCanvasPlaceOrigin}
+          />
+        </div>
+
+        {/* Right: Clean Hairline-Separated Control Rail */}
+        <aside
+          data-tour="controls"
+          aria-label="Controls"
+          className="w-full lg:w-[348px] xl:w-[372px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col min-h-0 overflow-hidden"
+        >
+          {mode === 'quick' ? (
+            <QuickPanel
               photos={photos}
               settings={settings}
-              isPlaying={isPlaying}
-              currentTime={currentTime}
-              isLoadingSamples={isLoadingSamples}
-              onTogglePlay={() => setIsPlaying((p) => !p)}
-              onSeek={(time) => {
-                setIsPlaying(false)
-                setCurrentTime(time)
-              }}
-              onUploadClick={() => quickFileInputRef.current?.click()}
-              onLoadSamples={handleLoadSamples}
-              onActiveIndexChange={setActiveIndex}
+              selectedPhotoIndex={selectedPhotoIndex}
+              isExporting={isExporting}
+              exportProgress={exportProgress}
+              exportError={exportError}
+              exportNotice={exportNotice}
+              onChange={updateSettings}
+              onUpdatePhotoOrigin={handleUpdatePhotoOrigin}
+              onExportVideo={handleExportVideo}
+              onCancelExport={handleCancelExport}
+              onExportStill={handleExportStill}
             />
-          </div>
-
-          {/* Right Inspector Panel */}
-          <aside
-            aria-label="Recap customization controls"
-            className="lg:col-span-5 xl:col-span-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
-          >
-            {/* Tabs */}
-            <nav
-              aria-label="Inspector sections"
-              role="tablist"
-              className="grid grid-cols-4 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]"
-            >
-              {TABS.map((tab) => {
-                const selected = activeTab === tab.id
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    id={`tab-${tab.id}`}
-                    aria-selected={selected}
-                    aria-controls={`panel-${tab.id}`}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`px-2 py-3 min-h-[44px] text-xs font-semibold border-b-2 transition-colors ${
-                      selected
-                        ? 'border-[var(--accent)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
-                        : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                )
-              })}
-            </nav>
-
-            <div
-              role="tabpanel"
-              id={`panel-${activeTab}`}
-              aria-labelledby={`tab-${activeTab}`}
-              className="p-4"
-            >
-              {isUsingSamples && activeTab === 'photos' && (
-                <div className="mb-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
-                  Showing 6 mixed-ratio sample frames (16:9, 3:4, 1:1, 9:16,
-                  3:2, 4:3) with corner crop marks. Adding your own photos will
-                  automatically replace them.
-                </div>
-              )}
-
-              {activeTab === 'photos' && (
-                <PhotosPanel
-                  photos={photos}
-                  activeIndex={activeIndex}
-                  isLoadingSamples={isLoadingSamples}
-                  uploadError={uploadError}
-                  onAddFiles={handleAddFiles}
-                  onLoadSamples={handleLoadSamples}
-                  onMovePhoto={handleMovePhoto}
-                  onRotatePhoto={handleRotatePhoto}
-                  onUpdateLabel={handleUpdateLabel}
-                  onDeletePhoto={handleDeletePhoto}
-                  onReverseOrder={handleReverseOrder}
-                  onClearAll={handleClearAll}
-                  onJumpToPhoto={handleJumpToPhoto}
-                />
-              )}
-
-              {activeTab === 'framing' && (
-                <FramingPanel settings={settings} onChange={updateSettings} />
-              )}
-
-              {activeTab === 'motion' && (
-                <MotionTextPanel
-                  settings={settings}
-                  onChange={updateSettings}
-                />
-              )}
-
-              {activeTab === 'export' && (
-                <ExportPanel
-                  photoCount={photos.length}
-                  settings={settings}
-                  isExporting={isExporting}
-                  exportProgress={exportProgress}
-                  exportError={exportError}
-                  exportNotice={exportNotice}
-                  onChange={updateSettings}
-                  onExportVideo={handleExportVideo}
-                  onCancelExport={handleCancelExport}
-                  onExportStill={handleExportStill}
-                />
-              )}
-            </div>
-          </aside>
-        </div>
+          ) : (
+            <AdvancedPanel
+              photos={photos}
+              settings={settings}
+              selectedPhotoIndex={selectedPhotoIndex}
+              isExporting={isExporting}
+              exportProgress={exportProgress}
+              exportError={exportError}
+              exportNotice={exportNotice}
+              onSelectPhotoIndex={handleSelectPhoto}
+              onChange={updateSettings}
+              onUpdatePhotoOrigin={handleUpdatePhotoOrigin}
+              onApplyOriginToAll={handleApplyOriginToAll}
+              onClearAllCustomOrigins={handleClearAllCustomOrigins}
+              onExportVideo={handleExportVideo}
+              onCancelExport={handleCancelExport}
+              onExportStill={handleExportStill}
+            />
+          )}
+        </aside>
       </main>
 
-      {/* Minimal grounded footer */}
-      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-          <span>
-            100% in-browser processing. No account, no watermark, no server
-            uploads.
-          </span>
-          <span>Space to play or pause</span>
-        </div>
-      </footer>
+      {/* Full-Width Bottom Photo Filmstrip */}
+      <PhotoStrip
+        photos={photos}
+        activeIndex={activeIndex}
+        selectedPhotoIndex={selectedPhotoIndex}
+        isUsingSamples={isUsingSamples}
+        uploadError={uploadError}
+        canUndoClear={Boolean(clearedBackup && photos.length === 0)}
+        onAddFiles={handleAddFiles}
+        onSelectPhoto={handleSelectPhoto}
+        onMovePhoto={handleMovePhoto}
+        onReorderPhoto={handleReorderPhoto}
+        onRotatePhoto={handleRotatePhoto}
+        onDeletePhoto={handleDeletePhoto}
+        onClearAll={handleClearAll}
+        onUndoClear={handleUndoClear}
+      />
+
+      {/* First-Run & Help Walkthrough Wizard */}
+      <OnboardingWizard
+        open={showGuide}
+        onComplete={() => {
+          window.localStorage.setItem('recap-studio-onboarded', '1')
+          setShowGuide(false)
+        }}
+        onClose={() => setShowGuide(false)}
+      />
     </div>
   )
 }

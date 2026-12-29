@@ -23,6 +23,11 @@ export type TextFont = 'serif' | 'sans' | 'mono'
 
 export type ExportQuality = '720' | '1080' | '1440'
 
+export interface PhotoOrigin {
+  x: number
+  y: number
+}
+
 export interface PhotoItem {
   id: string
   name: string
@@ -33,6 +38,7 @@ export interface PhotoItem {
   rotation: 0 | 90 | 180 | 270
   label: string
   dominantColor: string
+  origin?: PhotoOrigin
 }
 
 export interface RecapSettings {
