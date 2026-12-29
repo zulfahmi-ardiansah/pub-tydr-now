@@ -64,6 +64,7 @@ export interface RecapSettings {
   zoomNestRatio: number
   nestDepth: number
   cameraMotion: number
+  filmGrain: number
   stopMotionSteps: number
   seamlessLoop: boolean
   textLayout: TextLayout
@@ -119,6 +120,7 @@ export const DEFAULT_SETTINGS: RecapSettings = {
   zoomNestRatio: 0.14,
   nestDepth: 2,
   cameraMotion: 55,
+  filmGrain: 18,
   stopMotionSteps: 8,
   seamlessLoop: true,
   textLayout: 'flanked',

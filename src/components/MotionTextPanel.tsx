@@ -487,6 +487,32 @@ export function MotionTextPanel({
                 className="studio-slider"
               />
             </div>
+
+            <div>
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <label
+                  htmlFor="grain-slider"
+                  className="font-medium text-[var(--ink-secondary)]"
+                >
+                  Film grain
+                </label>
+                <span className="tabular-nums text-[var(--ink-muted)]">
+                  {settings.filmGrain === 0 ? 'Off' : `${settings.filmGrain}%`}
+                </span>
+              </div>
+              <input
+                id="grain-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={2}
+                value={settings.filmGrain}
+                onChange={(e) =>
+                  onChange({ filmGrain: Number(e.target.value) })
+                }
+                className="studio-slider"
+              />
+            </div>
           </>
         )}
 

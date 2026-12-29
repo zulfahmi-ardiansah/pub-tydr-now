@@ -339,6 +339,77 @@ function getFontFamily(font: RecapSettings['textFont']): string {
   return "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
 }
 
+let cachedGrainTile: HTMLCanvasElement | null = null
+
+function getGrainTile(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  if (cachedGrainTile) return cachedGrainTile
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const gctx = canvas.getContext('2d')
+  if (!gctx) return null
+
+  const imgData = gctx.createImageData(size, size)
+  const data = imgData.data
+  // Deterministic monochrome film grain texture (neutral 128 midpoint for overlay blending)
+  let seed = 0x12345678
+  for (let i = 0; i < data.length; i += 4) {
+    seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b1
+    const v = (seed >>> 24) & 0xff
+    data[i] = v
+    data[i + 1] = v
+    data[i + 2] = v
+    data[i + 3] = 255
+  }
+  gctx.putImageData(imgData, 0, 0)
+  cachedGrainTile = canvas
+  return canvas
+}
+
+function drawFilmGrain(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  intensity: number,
+  stepKey: number,
+  seed: number,
+) {
+  if (intensity <= 0.005) return
+  const tile = getGrainTile()
+  if (!tile) return
+  const pattern = ctx.createPattern(tile, 'repeat')
+  if (!pattern) return
+
+  // Hash stepKey so grain stays static during each hold and jumps position/flip on every stop
+  let hx = Math.imul(stepKey + 13, 0x9e3779b1) ^ Math.imul(seed + 5, 0x85ebca6b)
+  hx = Math.imul(hx ^ (hx >>> 15), 0x2c1b3c6d)
+  let hy = Math.imul(stepKey + 37, 0x7feb352d) ^ Math.imul(seed + 23, 0x846ca68b)
+  hy = Math.imul(hy ^ (hy >>> 15), 0x2c1b3c6d)
+
+  const ox = (hx >>> 0) % tile.width
+  const oy = (hy >>> 0) % tile.height
+  const flipX = (hx & 1) === 0 ? 1 : -1
+  const flipY = (hy & 1) === 0 ? 1 : -1
+  const tileScale = Math.max(1, Math.min(width, height) / 720)
+
+  ctx.save()
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = Math.min(0.65, intensity * 0.45)
+  ctx.fillStyle = pattern
+  ctx.translate(width / 2, height / 2)
+  ctx.scale(flipX * tileScale, flipY * tileScale)
+  ctx.translate(-width / (2 * tileScale) - ox, -height / (2 * tileScale) - oy)
+  ctx.fillRect(
+    ox,
+    oy,
+    width / tileScale + tile.width,
+    height / tileScale + tile.height,
+  )
+  ctx.restore()
+}
+
 function drawTextOverlays(
   ctx: CanvasRenderingContext2D,
   settings: RecapSettings,
@@ -567,6 +638,14 @@ export function renderRecapFrame(
     }
 
     drawTextOverlays(ctx, settings, width, height, photos[currIdx])
+    drawFilmGrain(
+      ctx,
+      width,
+      height,
+      settings.filmGrain / 100,
+      Math.floor(clampedTime * 12),
+      settings.randomSeed,
+    )
     ctx.restore()
     return currIdx
   }
@@ -684,6 +763,19 @@ export function renderRecapFrame(
 
   const activeIdx = getWrappedIndex(baseIndex)
   drawTextOverlays(ctx, settings, width, height, photos[activeIdx])
+
+  const grainStepKey =
+    settings.motionStyle === 'stop-motion'
+      ? Math.round(progressSteps * Math.max(2, settings.stopMotionSteps))
+      : Math.floor(clampedTime * 12)
+  drawFilmGrain(
+    ctx,
+    width,
+    height,
+    settings.filmGrain / 100,
+    grainStepKey,
+    settings.randomSeed,
+  )
 
   ctx.restore()
   return activeIdx
