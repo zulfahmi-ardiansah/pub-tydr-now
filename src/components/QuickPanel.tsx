@@ -93,7 +93,7 @@ export function QuickPanel({
     : [settings.customOriginX, settings.customOriginY]
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-6">
+    <div className="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-5">
       {/* Ratio */}
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -325,7 +325,7 @@ export function QuickPanel({
               Speed
             </label>
             <span className="tabular-nums text-[var(--ink-muted)]">
-              {settings.secondsPerPhoto.toFixed(1)}s
+              {settings.secondsPerPhoto.toFixed(2)}s
             </span>
           </div>
           <input
@@ -333,7 +333,7 @@ export function QuickPanel({
             type="range"
             min={0.4}
             max={2.6}
-            step={0.1}
+            step={0.05}
             value={settings.secondsPerPhoto}
             onChange={(e) =>
               onChange({ secondsPerPhoto: Number(e.target.value) })
@@ -379,39 +379,44 @@ export function QuickPanel({
       </div>
 
       {/* Export Status + Actions */}
-      <div className="pt-2 flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {isExporting && (
-          <div className="mb-1">
-            <div className="flex items-center justify-between text-xs mb-1">
-              <span className="text-[var(--ink-secondary)]">Rendering...</span>
-              <span className="tabular-nums font-semibold">
-                {exportProgress}%
+          <div
+            aria-live="polite"
+            className="p-3 rounded-lg bg-[var(--bg-subtle)] flex flex-col gap-2"
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-[var(--ink-primary)] tabular-nums">
+                Rendering {exportProgress}%
               </span>
+              <button
+                type="button"
+                onClick={onCancelExport}
+                className="font-medium text-[var(--danger)] hover:underline underline-offset-2"
+              >
+                Cancel
+              </button>
             </div>
-            <div className="w-full h-1 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden">
               <div
                 className="h-full bg-[var(--ink-primary)] transition-all duration-150"
                 style={{ width: `${exportProgress}%` }}
               />
             </div>
-            <button
-              type="button"
-              onClick={onCancelExport}
-              className="mt-1.5 text-xs text-[var(--danger)] underline underline-offset-2"
-            >
-              Cancel
-            </button>
           </div>
         )}
 
         {exportError && (
-          <p role="alert" className="text-xs text-[var(--danger)]">
+          <p role="alert" className="text-xs text-[var(--danger)] leading-relaxed">
             {exportError}
           </p>
         )}
 
         {exportNotice && (
-          <p role="status" className="text-xs text-[var(--ink-secondary)]">
+          <p
+            role="status"
+            className="text-xs text-[var(--ink-secondary)] leading-relaxed"
+          >
             {exportNotice}
           </p>
         )}

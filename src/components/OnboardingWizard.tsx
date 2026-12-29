@@ -18,7 +18,7 @@ interface TourStep {
 const STEPS: TourStep[] = [
   {
     target: null,
-    title: 'Welcome to 2026 in Pictures',
+    title: 'Welcome to 2026 TYDR',
     text: 'Inspired by the original tool, made by a fan! I put together this spin-off for my own use with uncropped framing and custom ratios.',
     placement: 'center',
     isWelcome: true,
@@ -233,14 +233,14 @@ export function OnboardingWizard({
             >
               @visualsforanyone
             </a>{' '}
-            on Instagram, and feel free to say hi at{' '}
+            on Instagram, and feel free to say hi to me at{' '}
             <a
-              href="https://xxdev.id"
+              href="https://www.instagram.com/xxdev.id/"
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-[var(--ink-primary)] underline underline-offset-2 hover:opacity-80"
             >
-              xxdev.id
+              @xxdev.id
             </a>{' '}
             too.
           </p>

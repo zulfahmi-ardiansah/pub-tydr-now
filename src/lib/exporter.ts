@@ -20,8 +20,9 @@ export function getBestSupportedVideoFormat(): {
 } | null {
   if (typeof MediaRecorder === 'undefined') return null
 
+  // Avoid avc1.42E01E (H.264 Level 3.0) which caps out below 1080p/1440p and can freeze hardware encoders
   const candidates: Array<{ mimeType: string; extension: 'mp4' | 'webm' }> = [
-    { mimeType: 'video/mp4;codecs=avc1.42E01E', extension: 'mp4' },
+    { mimeType: 'video/mp4;codecs=avc1.640033', extension: 'mp4' },
     { mimeType: 'video/mp4;codecs=avc1', extension: 'mp4' },
     { mimeType: 'video/mp4', extension: 'mp4' },
     { mimeType: 'video/webm;codecs=vp9', extension: 'webm' },
@@ -41,7 +42,7 @@ export function exportStillFrame(
   photos: PhotoItem[],
   settings: RecapSettings,
   timeSeconds: number,
-): Promise<Blob> {
+): Promise<{ blob: Blob; width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const { width, height } = getExportDimensions(settings)
     const canvas = document.createElement('canvas')
@@ -60,7 +61,7 @@ export function exportStillFrame(
           reject(new Error('Failed to encode PNG image.'))
           return
         }
-        resolve(blob)
+        resolve({ blob, width, height })
       },
       'image/png',
       1,
@@ -98,7 +99,7 @@ export function exportRecapVideo(options: {
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d', { alpha: false })
 
     if (!ctx) {
       reject(new Error('Could not initialize export canvas.'))
@@ -106,11 +107,18 @@ export function exportRecapVideo(options: {
     }
 
     const stream = canvas.captureStream(settings.exportFps)
+    const videoTrack = stream.getVideoTracks()[0] as
+      | (MediaStreamTrack & { requestFrame?: () => void })
+      | undefined
     const chunks: BlobPart[] = []
 
-    // Scale bitrate cleanly to resolution
     const pixels = width * height
-    const bitsPerSecond = pixels > 1_800_000 ? 12_000_000 : pixels > 900_000 ? 8_000_000 : 5_000_000
+    const bitsPerSecond =
+      pixels > 1_800_000
+        ? 10_000_000
+        : pixels > 900_000
+          ? 7_000_000
+          : 4_500_000
 
     let recorder: MediaRecorder
     try {
@@ -122,12 +130,48 @@ export function exportRecapVideo(options: {
       recorder = new MediaRecorder(stream)
     }
 
-    let rafId = 0
+    let timerId: number | null = null
+    let stopFallbackId: number | null = null
     let finished = false
+    let stopping = false
 
     const cleanup = () => {
-      if (rafId) cancelAnimationFrame(rafId)
+      if (timerId !== null) {
+        window.clearTimeout(timerId)
+        timerId = null
+      }
+      if (stopFallbackId !== null) {
+        window.clearTimeout(stopFallbackId)
+        stopFallbackId = null
+      }
       stream.getTracks().forEach((t) => t.stop())
+    }
+
+    const finalize = () => {
+      if (finished) return
+      finished = true
+      cleanup()
+      if (signal) {
+        signal.removeEventListener('abort', handleAbort)
+      }
+      const blob = new Blob(chunks, { type: recorder.mimeType || format.mimeType })
+      if (blob.size === 0) {
+        reject(
+          new Error(
+            'No video data was captured. Try 1080p or 30 fps if 1440p is unsupported by your GPU encoder.',
+          ),
+        )
+        return
+      }
+      onProgress(100)
+      resolve({
+        blob,
+        extension: format.extension,
+        mimeType: recorder.mimeType || format.mimeType,
+        width,
+        height,
+        durationSeconds: totalDuration,
+      })
     }
 
     const handleAbort = () => {
@@ -135,7 +179,11 @@ export function exportRecapVideo(options: {
       finished = true
       cleanup()
       if (recorder.state !== 'inactive') {
-        recorder.stop()
+        try {
+          recorder.stop()
+        } catch {
+          // Ignore stop errors during abort
+        }
       }
       reject(new Error('Export cancelled.'))
     }
@@ -158,54 +206,56 @@ export function exportRecapVideo(options: {
       if (finished) return
       finished = true
       cleanup()
-      reject(new Error('Video encoding failed in the browser.'))
+      reject(
+        new Error(
+          'Video encoding failed. Try lowering resolution to 1080p or 30 fps.',
+        ),
+      )
     }
 
-    recorder.onstop = () => {
-      if (finished) return
-      finished = true
-      cleanup()
-      if (signal) {
-        signal.removeEventListener('abort', handleAbort)
-      }
-      const blob = new Blob(chunks, { type: format.mimeType })
-      onProgress(100)
-      resolve({
-        blob,
-        extension: format.extension,
-        mimeType: format.mimeType,
-        width,
-        height,
-        durationSeconds: totalDuration,
-      })
-    }
+    recorder.onstop = finalize
 
     // Draw frame 0 before starting capture so initial frame is never blank
     renderRecapFrame(ctx, photos, settings, 0, width, height)
-    recorder.start(100)
+    videoTrack?.requestFrame?.()
+    recorder.start(250)
 
     const startTime = performance.now()
     const totalMs = totalDuration * 1000
+    const frameIntervalMs = Math.max(16, Math.round(1000 / settings.exportFps))
 
-    const step = (now: number) => {
-      if (finished) return
+    // Use setTimeout instead of requestAnimationFrame so recording never freezes if the tab loses focus
+    const tick = () => {
+      if (finished || stopping) return
+      const now = performance.now()
       const elapsedMs = now - startTime
       const elapsedSec = Math.min(elapsedMs / 1000, totalDuration)
 
       renderRecapFrame(ctx, photos, settings, elapsedSec, width, height)
+      videoTrack?.requestFrame?.()
       onProgress(Math.min(99, Math.round((elapsedMs / totalMs) * 100)))
 
       if (elapsedMs >= totalMs) {
+        stopping = true
         if (recorder.state !== 'inactive') {
+          try {
+            recorder.requestData()
+          } catch {
+            // Ignore if browser does not support requestData right before stop
+          }
           recorder.stop()
+          // Safety net in case the browser encoder stalls on stop()
+          stopFallbackId = window.setTimeout(finalize, 2500)
+        } else {
+          finalize()
         }
         return
       }
 
-      rafId = requestAnimationFrame(step)
+      timerId = window.setTimeout(tick, frameIntervalMs)
     }
 
-    rafId = requestAnimationFrame(step)
+    timerId = window.setTimeout(tick, frameIntervalMs)
   })
 }
 

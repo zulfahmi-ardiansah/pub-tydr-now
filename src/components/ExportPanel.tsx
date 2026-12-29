@@ -148,12 +148,21 @@ export function ExportPanel({
 
       {/* Progress / Errors */}
       {isExporting && (
-        <div aria-live="polite" className="p-3 rounded-lg bg-[var(--bg-subtle)]">
-          <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="font-medium text-[var(--ink-primary)]">
-              Recording...
+        <div
+          aria-live="polite"
+          className="p-3 rounded-lg bg-[var(--bg-subtle)] flex flex-col gap-2"
+        >
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-[var(--ink-primary)] tabular-nums">
+              Rendering {exportProgress}%
             </span>
-            <span className="tabular-nums font-semibold">{exportProgress}%</span>
+            <button
+              type="button"
+              onClick={onCancelExport}
+              className="font-medium text-[var(--danger)] hover:underline underline-offset-2"
+            >
+              Cancel
+            </button>
           </div>
           <div className="w-full h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden">
             <div
@@ -161,13 +170,6 @@ export function ExportPanel({
               style={{ width: `${exportProgress}%` }}
             />
           </div>
-          <button
-            type="button"
-            onClick={onCancelExport}
-            className="mt-2 text-xs font-medium text-[var(--danger)] underline underline-offset-2"
-          >
-            Cancel
-          </button>
         </div>
       )}
 

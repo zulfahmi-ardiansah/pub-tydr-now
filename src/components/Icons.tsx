@@ -255,3 +255,40 @@ export function SmileIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function QuickIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M4 5.5 9.5 10 4 14.5v-9Z" />
+      <path d="M10.5 5.5 16 10l-5.5 4.5v-9Z" />
+    </svg>
+  )
+}
+
+export function SlidersIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M3.5 6h3.5M10.5 6h6" />
+      <circle cx="8.75" cy="6" r="1.75" />
+      <path d="M3.5 14h6M13 14h3.5" />
+      <circle cx="11.25" cy="14" r="1.75" />
+    </svg>
+  )
+}

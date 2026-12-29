@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AdvancedPanel } from './components/AdvancedPanel'
-import { DownloadIcon, MoonIcon, SunIcon } from './components/Icons'
+import {
+  DownloadIcon,
+  MoonIcon,
+  QuickIcon,
+  SlidersIcon,
+  SunIcon,
+} from './components/Icons'
 import { OnboardingWizard } from './components/OnboardingWizard'
 import { PhotoStrip } from './components/PhotoStrip'
 import { PreviewStage } from './components/PreviewStage'
@@ -349,6 +355,8 @@ export function App() {
   const handleExportVideo = useCallback(
     async (loops: number) => {
       if (photos.length === 0 || isExporting) return
+      const wasPlaying = isPlaying
+      setIsPlaying(false)
       setExportError(null)
       setExportNotice(null)
       setIsExporting(true)
@@ -366,10 +374,10 @@ export function App() {
           signal: controller.signal,
         })
         const stamp = new Date().toISOString().slice(0, 10)
-        const filename = `my-2026-in-pictures-${result.width}x${result.height}-${stamp}.${result.extension}`
+        const filename = `2026-tydr-${result.width}x${result.height}-${stamp}.${result.extension}`
         triggerBlobDownload(result.blob, filename)
         setExportNotice(
-          `Saved ${filename} (${result.width}×${result.height}).`,
+          `Video ready! Downloaded ${result.width}×${result.height} ${result.extension.toUpperCase()} (${result.durationSeconds.toFixed(1)}s).`,
         )
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Export failed.'
@@ -377,9 +385,10 @@ export function App() {
       } finally {
         setIsExporting(false)
         exportAbortRef.current = null
+        if (wasPlaying) setIsPlaying(true)
       }
     },
-    [photos, settings, isExporting],
+    [photos, settings, isExporting, isPlaying],
   )
 
   const handleCancelExport = useCallback(() => {
@@ -391,11 +400,15 @@ export function App() {
     setExportError(null)
     setExportNotice(null)
     try {
-      const blob = await exportStillFrame(photos, settings, currentTime)
+      const { blob, width, height } = await exportStillFrame(
+        photos,
+        settings,
+        currentTime,
+      )
       const stamp = new Date().toISOString().slice(0, 10)
-      const filename = `my-2026-frame-${stamp}.png`
+      const filename = `2026-tydr-frame-${stamp}.png`
       triggerBlobDownload(blob, filename)
-      setExportNotice(`Saved ${filename}.`)
+      setExportNotice(`Frame saved! Downloaded ${width}×${height} PNG.`)
     } catch (err) {
       setExportError(
         err instanceof Error ? err.message : 'Failed to export still frame.',
@@ -423,7 +436,7 @@ export function App() {
       {/* Minimal Top Bar */}
       <header className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
         <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--ink-primary)] truncate">
-          2026 in Pictures
+          2026 TYDR
         </h1>
 
         {/* Quick / Advanced Mode Switcher */}
@@ -436,25 +449,27 @@ export function App() {
             type="button"
             onClick={() => setMode('quick')}
             aria-pressed={mode === 'quick'}
-            className={`px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
               mode === 'quick'
                 ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            Quick
+            <QuickIcon className="w-3.5 h-3.5" />
+            <span>Quick</span>
           </button>
           <button
             type="button"
             onClick={() => setMode('advanced')}
             aria-pressed={mode === 'advanced'}
-            className={`px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
               mode === 'advanced'
                 ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            Advanced
+            <SlidersIcon className="w-3.5 h-3.5" />
+            <span>Advanced</span>
           </button>
         </div>
 
@@ -571,7 +586,6 @@ export function App() {
         photos={photos}
         activeIndex={activeIndex}
         selectedPhotoIndex={selectedPhotoIndex}
-        isUsingSamples={isUsingSamples}
         uploadError={uploadError}
         canUndoClear={Boolean(clearedBackup && photos.length === 0)}
         onAddFiles={handleAddFiles}

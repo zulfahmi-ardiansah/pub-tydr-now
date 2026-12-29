@@ -8,7 +8,6 @@ interface PhotoStripProps {
   photos: PhotoItem[]
   activeIndex: number
   selectedPhotoIndex: number
-  isUsingSamples: boolean
   uploadError: string | null
   canUndoClear: boolean
   onAddFiles: (files: FileList | File[]) => void
@@ -25,7 +24,6 @@ export function PhotoStrip({
   photos,
   activeIndex,
   selectedPhotoIndex,
-  isUsingSamples,
   uploadError,
   canUndoClear,
   onAddFiles,
@@ -89,11 +87,11 @@ export function PhotoStrip({
           <span className="font-semibold text-[var(--ink-primary)] tabular-nums">
             {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
           </span>
-          <span className="hidden sm:inline text-[11px] text-[var(--ink-muted)]">
-            {isUsingSamples
-              ? '(samples, add yours to replace · drag to reorder)'
-              : '· drag thumbnails to reorder'}
-          </span>
+          {photos.length > 1 && (
+            <span className="hidden sm:inline text-[11px] text-[var(--ink-muted)]">
+              · Drag to reorder
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-3 text-xs">
