@@ -434,7 +434,7 @@ export function App() {
       />
 
       {/* Minimal Top Bar */}
-      <header className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+      <header className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
         <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--ink-primary)] truncate">
           2026 TYDR
         </h1>
@@ -443,37 +443,37 @@ export function App() {
         <div
           role="group"
           aria-label="Studio mode"
-          className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-subtle)]"
+          className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-subtle)] shrink-0"
         >
           <button
             type="button"
             onClick={() => setMode('quick')}
             aria-pressed={mode === 'quick'}
-            className={`inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
               mode === 'quick'
                 ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            <QuickIcon className="w-3.5 h-3.5" />
+            <QuickIcon className="hidden sm:block w-3.5 h-3.5" />
             <span>Quick</span>
           </button>
           <button
             type="button"
             onClick={() => setMode('advanced')}
             aria-pressed={mode === 'advanced'}
-            className={`inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[32px] rounded-md text-xs font-semibold transition-colors ${
               mode === 'advanced'
                 ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            <SlidersIcon className="w-3.5 h-3.5" />
+            <SlidersIcon className="hidden sm:block w-3.5 h-3.5" />
             <span>Advanced</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setShowGuide(true)}
@@ -502,12 +502,15 @@ export function App() {
           <button
             type="button"
             data-tour="export"
+            aria-label="Export video"
             disabled={photos.length === 0 || isExporting}
             onClick={() => handleExportVideo(1)}
-            className="inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold transition-colors disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 min-h-[36px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold transition-colors disabled:opacity-40"
           >
             <DownloadIcon className="w-3.5 h-3.5" />
-            <span>{isExporting ? `${exportProgress}%` : 'Export'}</span>
+            <span className="hidden sm:inline">
+              {isExporting ? `${exportProgress}%` : 'Export'}
+            </span>
           </button>
         </div>
       </header>
