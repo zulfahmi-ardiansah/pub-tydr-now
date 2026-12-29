@@ -292,3 +292,21 @@ export function SlidersIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function PhotosIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <rect x="3" y="4" width="14" height="12" rx="2" />
+      <circle cx="7.5" cy="8.2" r="1.1" fill="currentColor" stroke="none" />
+      <path d="M3.5 13.5 8 9.8l3 2.6 2-1.7 3.5 2.8" />
+    </svg>
+  )
+}

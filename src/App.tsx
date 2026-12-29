@@ -3,6 +3,7 @@ import { AdvancedPanel } from './components/AdvancedPanel'
 import {
   DownloadIcon,
   MoonIcon,
+  PhotosIcon,
   QuickIcon,
   SlidersIcon,
   SunIcon,
@@ -28,6 +29,7 @@ import {
 } from './types/recap'
 
 type StudioMode = 'quick' | 'advanced'
+type MobileDockTab = 'photos' | 'edit' | null
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -40,6 +42,7 @@ export function App() {
   })
 
   const [mode, setMode] = useState<StudioMode>('quick')
+  const [mobileDock, setMobileDock] = useState<MobileDockTab>('photos')
   const [showGuide, setShowGuide] = useState(() => {
     if (typeof window === 'undefined') return false
     return window.localStorage.getItem('recap-studio-onboarded') !== '1'
@@ -417,7 +420,7 @@ export function App() {
   }, [photos, settings, currentTime])
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:max-h-dvh w-full max-w-full lg:overflow-hidden flex flex-col bg-[var(--bg-page)] text-[var(--ink-primary)]">
+    <div className="fixed inset-0 h-dvh w-full overflow-hidden flex flex-col bg-[var(--bg-page)] text-[var(--ink-primary)]">
       <input
         ref={quickFileInputRef}
         type="file"
@@ -435,7 +438,7 @@ export function App() {
 
       {/* Minimal Top Bar */}
       <header className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
-        <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--ink-primary)] truncate">
+        <h1 className="hidden lg:block text-base font-bold tracking-tight text-[var(--ink-primary)] truncate">
           2026 TYDR
         </h1>
 
@@ -516,8 +519,8 @@ export function App() {
       </header>
 
       {/* Main Split Workspace */}
-      <main className="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
-        {/* Left: Frameless Preview */}
+      <main className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        {/* Left / Top: Frameless Preview */}
         <div
           data-tour="stage"
           className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--stage-bg)]"
@@ -541,11 +544,11 @@ export function App() {
           />
         </div>
 
-        {/* Right: Clean Hairline-Separated Control Rail */}
+        {/* Desktop Right Control Rail (unchanged on lg+) */}
         <aside
           data-tour="controls"
           aria-label="Controls"
-          className="w-full lg:w-[348px] xl:w-[372px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col min-h-0 overflow-hidden"
+          className="hidden lg:flex w-[348px] xl:w-[372px] shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] flex-col min-h-0 overflow-hidden"
         >
           {mode === 'quick' ? (
             <QuickPanel
@@ -582,24 +585,128 @@ export function App() {
             />
           )}
         </aside>
+
+        {/* Mobile App Bottom Sheet (< lg only, collapsible by tapping active icon) */}
+        {mobileDock !== null && (
+          <div
+            className={`lg:hidden shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col overflow-hidden ${
+              mobileDock === 'edit'
+                ? 'h-[38dvh] min-h-[210px] max-h-[340px]'
+                : 'h-auto'
+            }`}
+          >
+            {mobileDock === 'photos' ? (
+              <PhotoStrip
+                variant="mobile"
+                photos={photos}
+                activeIndex={activeIndex}
+                selectedPhotoIndex={selectedPhotoIndex}
+                uploadError={uploadError}
+                canUndoClear={Boolean(clearedBackup && photos.length === 0)}
+                onAddFiles={handleAddFiles}
+                onSelectPhoto={handleSelectPhoto}
+                onMovePhoto={handleMovePhoto}
+                onReorderPhoto={handleReorderPhoto}
+                onRotatePhoto={handleRotatePhoto}
+                onDeletePhoto={handleDeletePhoto}
+                onClearAll={handleClearAll}
+                onUndoClear={handleUndoClear}
+              />
+            ) : mode === 'quick' ? (
+              <QuickPanel
+                photos={photos}
+                settings={settings}
+                selectedPhotoIndex={selectedPhotoIndex}
+                isExporting={isExporting}
+                exportProgress={exportProgress}
+                exportError={exportError}
+                exportNotice={exportNotice}
+                onChange={updateSettings}
+                onUpdatePhotoOrigin={handleUpdatePhotoOrigin}
+                onExportVideo={handleExportVideo}
+                onCancelExport={handleCancelExport}
+                onExportStill={handleExportStill}
+              />
+            ) : (
+              <AdvancedPanel
+                photos={photos}
+                settings={settings}
+                selectedPhotoIndex={selectedPhotoIndex}
+                isExporting={isExporting}
+                exportProgress={exportProgress}
+                exportError={exportError}
+                exportNotice={exportNotice}
+                onSelectPhotoIndex={handleSelectPhoto}
+                onChange={updateSettings}
+                onUpdatePhotoOrigin={handleUpdatePhotoOrigin}
+                onApplyOriginToAll={handleApplyOriginToAll}
+                onClearAllCustomOrigins={handleClearAllCustomOrigins}
+                onExportVideo={handleExportVideo}
+                onCancelExport={handleCancelExport}
+                onExportStill={handleExportStill}
+              />
+            )}
+          </div>
+        )}
       </main>
 
-      {/* Full-Width Bottom Photo Filmstrip */}
-      <PhotoStrip
-        photos={photos}
-        activeIndex={activeIndex}
-        selectedPhotoIndex={selectedPhotoIndex}
-        uploadError={uploadError}
-        canUndoClear={Boolean(clearedBackup && photos.length === 0)}
-        onAddFiles={handleAddFiles}
-        onSelectPhoto={handleSelectPhoto}
-        onMovePhoto={handleMovePhoto}
-        onReorderPhoto={handleReorderPhoto}
-        onRotatePhoto={handleRotatePhoto}
-        onDeletePhoto={handleDeletePhoto}
-        onClearAll={handleClearAll}
-        onUndoClear={handleUndoClear}
-      />
+      {/* Desktop Full-Width Bottom Photo Filmstrip (unchanged on lg+) */}
+      <div className="hidden lg:block shrink-0">
+        <PhotoStrip
+          photos={photos}
+          activeIndex={activeIndex}
+          selectedPhotoIndex={selectedPhotoIndex}
+          uploadError={uploadError}
+          canUndoClear={Boolean(clearedBackup && photos.length === 0)}
+          onAddFiles={handleAddFiles}
+          onSelectPhoto={handleSelectPhoto}
+          onMovePhoto={handleMovePhoto}
+          onReorderPhoto={handleReorderPhoto}
+          onRotatePhoto={handleRotatePhoto}
+          onDeletePhoto={handleDeletePhoto}
+          onClearAll={handleClearAll}
+          onUndoClear={handleUndoClear}
+        />
+      </div>
+
+      {/* Mobile Native App Bottom Navigation Bar (< lg only, icon-only, toggleable) */}
+      <nav
+        aria-label="Mobile workspace navigation"
+        className="lg:hidden shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] grid grid-cols-2 gap-1.5 px-2 py-1.5"
+        style={{ paddingBottom: 'max(6px, env(safe-area-inset-bottom))' }}
+      >
+        <button
+          type="button"
+          onClick={() =>
+            setMobileDock((curr) => (curr === 'photos' ? null : 'photos'))
+          }
+          aria-label="Photos"
+          aria-pressed={mobileDock === 'photos'}
+          className={`flex items-center justify-center min-h-[44px] rounded-lg transition-colors ${
+            mobileDock === 'photos'
+              ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+              : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          <PhotosIcon className="w-5 h-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setMobileDock((curr) => (curr === 'edit' ? null : 'edit'))
+          }
+          aria-label="Settings"
+          aria-pressed={mobileDock === 'edit'}
+          className={`flex items-center justify-center min-h-[44px] rounded-lg transition-colors ${
+            mobileDock === 'edit'
+              ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+              : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          <SlidersIcon className="w-5 h-5" />
+        </button>
+      </nav>
 
       {/* First-Run & Help Walkthrough Wizard */}
       <OnboardingWizard

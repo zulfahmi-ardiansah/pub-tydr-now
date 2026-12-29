@@ -80,6 +80,10 @@ export function OnboardingWizard({
         return
       }
       const r = el.getBoundingClientRect()
+      if (r.width === 0 || r.height === 0) {
+        setRect(null)
+        return
+      }
       const pad = 6
       setRect({
         top: Math.max(4, r.top - pad),

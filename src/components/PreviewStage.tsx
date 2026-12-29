@@ -90,10 +90,10 @@ export function PreviewStage({
   return (
     <section
       aria-label="Preview canvas"
-      className="flex-1 min-h-0 flex flex-col items-center justify-between px-4 sm:px-8 py-4 min-w-0"
+      className="flex-1 min-h-0 flex flex-col items-center justify-between px-3 py-2.5 sm:px-8 sm:py-4 min-w-0"
     >
       {/* Canvas fits dynamically inside available viewport height */}
-      <div className="flex-1 min-h-[260px] lg:min-h-0 w-full flex items-center justify-center overflow-hidden">
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
         {photos.length === 0 ? (
           <div className="max-w-xs text-center">
             <h2 className="text-base font-semibold tracking-tight text-[var(--ink-primary)] mb-1.5">
@@ -140,7 +140,7 @@ export function PreviewStage({
       </div>
 
       {/* Minimal transport controls */}
-      <div className="w-full max-w-xl pt-3 flex items-center gap-3 shrink-0">
+      <div className="w-full max-w-xl pt-2 sm:pt-3 flex items-center gap-2.5 sm:gap-3 shrink-0">
         <button
           type="button"
           onClick={onTogglePlay}
